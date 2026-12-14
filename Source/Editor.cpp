@@ -11,6 +11,9 @@ public:
         setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
         setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
         setColour(juce::TextEditor::highlightColourId, gold.withAlpha(.4f));
+        setColour(juce::TooltipWindow::backgroundColourId, cream);
+        setColour(juce::TooltipWindow::textColourId, ink);
+        setColour(juce::TooltipWindow::outlineColourId, gold);
     }
     void drawRotarySlider(juce::Graphics& g,int x,int y,int w,int h,float pos,float start,float end,juce::Slider&) override {
         auto r=juce::Rectangle<float>(static_cast<float>(x),static_cast<float>(y),static_cast<float>(w),static_cast<float>(h)).reduced(16);
@@ -107,6 +110,10 @@ public:
         }
         bindSlider(channelBlend,"Channel Blend","channelBlend",0.,channelBlendAttachment,true);
         bindSlider(busBlend,"Bus Blend","busBlend",1.,busBlendAttachment,true);
+        channelBlend.setTooltip("0.00 is full Channel processing. Move toward 0.50 to blend in dry signal and"
+                                " tuck a driven channel farther back in the stereo image. Use Fader to lower the level.");
+        busBlend.setTooltip("1.00 is full Bus processing. Move toward 0.50 to blend in dry signal, loosen the"
+                            " console glue and bring the mix a little forward.");
 
         sizes.setComponentID("uiSize");
         sizes.addItemList({"Small (75%)","Medium (100%)","Large (125%)"},1);
@@ -248,6 +255,7 @@ private:
     std::array<MeterBallistics,2> ballistics;
     double lastUpdate=juce::Time::getMillisecondCounterHiRes();
     int selected=-1;
+    juce::TooltipWindow tooltip{this,600};
 };
 
 class ConsoleEditor final : public juce::AudioProcessorEditor {
