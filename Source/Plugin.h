@@ -42,6 +42,8 @@ private:
     template<class Sample> void process(juce::AudioBuffer<Sample>&,bool bypassed);
     PurestConsole4Engine engine;
     std::atomic<float>* mode=nullptr;
+    std::atomic<float>* channelBlend=nullptr;
+    std::atomic<float>* busBlend=nullptr;
     std::atomic<float>* smooth=nullptr;
     std::atomic<float>* pan=nullptr;
     std::atomic<float>* fader=nullptr;

@@ -53,9 +53,9 @@ void compare(double rate,float mode) {
 }
 int main() try {
     for(auto rate:{44100.,48000.,96000.,192000.})
-        for(auto mode:{0.f,1.f}) {
+        for(auto mode:{0.f,.25f,.49f,.51f,.75f,1.f}) {
             compare<float>(rate,mode);
             compare<double>(rate,mode);
         }
-    std::cout<<"16 exact PurestConsole4 reference comparisons passed\n";
+    std::cout<<"48 exact PurestConsole4 reference comparisons passed\n";
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

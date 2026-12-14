@@ -6,11 +6,13 @@ Airwindows PurestConsole4 in a cream, charcoal and brass studio interface for RE
 
 ## Modes
 
-| CHA / BUS | Host value | Use |
+| CHA / BUS | Default DSP value | Use |
 | --- | ---: | --- |
 | **Channel** | 0 | PurestConsole4 channel encoding. Put an instance on each source track feeding the console bus. |
 | **No processing** | 0.5 | Exact stereo passthrough. Smooth, Pan and Fader are inactive in this position. |
 | **Bus** | 1 | PurestConsole4 bus decoding. Put an instance on the receiving bus. |
+
+The **Blend** controls under Channel and Bus send the original continuous CHA / BUS value to PurestConsole4. Channel spans **0.00–0.49** and Bus spans **0.51–1.00**. Moving either toward **0.50** blends out its console curve at the original point in the signal chain. Only the active mode's Blend control is editable and both values are saved independently. The middle position stays an exact passthrough. Older projects reopen at the original full-strength endpoints.
 
 **Smooth**, **Pan** and **Fader** use the original PurestConsole4 controls and defaults. Fader spans the right edge in every mode. Double-click a control to reset it, or type a value in its field. The project saves the mode, control values and editor size.
 

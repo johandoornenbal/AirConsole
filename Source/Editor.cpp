@@ -70,7 +70,7 @@ public:
 class ConsolePanel final : public juce::Component, private juce::Timer {
 public:
     static constexpr int mainWidth=800, faderWidth=112, width=mainWidth+faderWidth;
-    static constexpr int compactHeight=430, busHeight=924;
+    static constexpr int compactHeight=470, busHeight=964;
 
     explicit ConsolePanel(ConsoleProcessor& p)
         : processor(p), spectrum(p.spectrum), meter(p.busMeter) {
@@ -98,6 +98,15 @@ public:
         fader.setSliderStyle(juce::Slider::LinearVertical);
         fader.setTextBoxStyle(juce::Slider::TextBoxBelow,false,72,24);
         bindSlider(fader,"Fader","fader",1.,faderAttachment);
+
+        for(auto* blend:{&channelBlend,&busBlend}) {
+            blend->setSliderStyle(juce::Slider::LinearHorizontal);
+            blend->setTextBoxStyle(juce::Slider::TextBoxRight,false,48,22);
+            blend->setColour(juce::Slider::trackColourId,gold.withAlpha(.65f));
+            blend->setColour(juce::Slider::thumbColourId,gold);
+        }
+        bindSlider(channelBlend,"Channel Blend","channelBlend",0.,channelBlendAttachment,true);
+        bindSlider(busBlend,"Bus Blend","busBlend",1.,busBlendAttachment,true);
 
         sizes.setComponentID("uiSize");
         sizes.addItemList({"Small (75%)","Medium (100%)","Large (125%)"},1);
@@ -134,10 +143,12 @@ public:
         for(size_t i=0;i<modeButtons.size();++i)
             modeButtons[i].setBounds(152+static_cast<int>(i)*170,242,164,34);
         for(size_t i=0;i<knobs.size();++i)
-            knobs[i].setBounds(262+static_cast<int>(i)*170,301,106,105);
+            knobs[i].setBounds(262+static_cast<int>(i)*170,341,106,105);
+        channelBlend.setBounds(152,284,164,26);
+        busBlend.setBounds(492,284,164,26);
         fader.setBounds(mainWidth+8,55,faderWidth-16,getHeight()-71);
-        spectrum.setBounds(32,428,736,236);
-        meter.setBounds(32,680,736,216);
+        spectrum.setBounds(32,468,736,236);
+        meter.setBounds(32,720,736,216);
     }
 
     void paint(juce::Graphics& g) override {
@@ -162,23 +173,24 @@ public:
         g.setColour(cream.withAlpha(.75f));
         g.setFont(juce::FontOptions(13.f));
         g.drawText("CHA / BUS",32,242,100,34,juce::Justification::centredLeft);
+        g.drawText("BLEND",32,284,100,26,juce::Justification::centredLeft);
         for(size_t i=0;i<knobNames.size();++i)
-            g.drawText(knobNames[i],262+static_cast<int>(i)*170,287,106,22,juce::Justification::centred);
+            g.drawText(knobNames[i],262+static_cast<int>(i)*170,327,106,22,juce::Justification::centred);
         if(selected==ConsoleProcessor::bus) {
             g.setColour(gold.withAlpha(.42f));
-            g.drawHorizontalLine(416,32.f,768.f);
+            g.drawHorizontalLine(456,32.f,768.f);
         }
     }
 private:
     using SliderAttachment=juce::AudioProcessorValueTreeState::SliderAttachment;
     void bindSlider(juce::Slider& slider,const char* name,const char* id,double reset,
-                    std::unique_ptr<SliderAttachment>& attachment) {
+                    std::unique_ptr<SliderAttachment>& attachment,bool raw=false) {
         slider.setName(name);
         slider.setComponentID(id);
         addAndMakeVisible(slider);
         attachment=std::make_unique<SliderAttachment>(processor.state,id,slider);
-        slider.textFromValueFunction=[](double value) { return juce::String(value*100.,1)+" %"; };
-        slider.valueFromTextFunction=[](const juce::String& text) { return text.getDoubleValue()/100.; };
+        slider.textFromValueFunction=[raw](double value) { return raw?juce::String(value,2):juce::String(value*100.,1)+" %"; };
+        slider.valueFromTextFunction=[raw](const juce::String& text) { return text.getDoubleValue()/(raw?1.:100.); };
         slider.setDoubleClickReturnValue(true,reset);
         slider.updateText();
     }
@@ -189,6 +201,10 @@ private:
             modeButtons[static_cast<size_t>(i)].setToggleState(i==selected,juce::dontSendNotification);
         for(auto& knob:knobs) knob.setEnabled(selected!=ConsoleProcessor::dry);
         fader.setEnabled(selected!=ConsoleProcessor::dry);
+        channelBlend.setEnabled(selected==ConsoleProcessor::channel);
+        busBlend.setEnabled(selected==ConsoleProcessor::bus);
+        channelBlend.setAlpha(channelBlend.isEnabled()?1.f:.55f);
+        busBlend.setAlpha(busBlend.isEnabled()?1.f:.55f);
         const bool showingBus=selected==ConsoleProcessor::bus;
         if(showingBus!=spectrum.isVisible()) {
             spectrum.clear();
@@ -221,9 +237,9 @@ private:
     static constexpr std::array knobIds{"smooth","pan"};
     std::array<juce::TextButton,3> modeButtons;
     std::array<juce::Slider,2> knobs;
-    juce::Slider fader;
+    juce::Slider fader,channelBlend,busBlend;
     std::array<std::unique_ptr<SliderAttachment>,2> attachments;
-    std::unique_ptr<SliderAttachment> faderAttachment;
+    std::unique_ptr<SliderAttachment> faderAttachment,channelBlendAttachment,busBlendAttachment;
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
     juce::ComboBox sizes;
     OutputMeter left{"L"},right{"R"};

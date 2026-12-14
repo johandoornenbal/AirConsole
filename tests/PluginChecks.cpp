@@ -19,6 +19,7 @@ void routing(ConsoleProcessor& processor) {
         p->setValueNotifyingHost(p->convertTo0to1(value));
     };
     set("smooth",.32f); set("pan",.41f); set("fader",.85f);
+    set("channelBlend",.25f); set("busBlend",.75f);
     juce::MidiBuffer midi;
     for(auto mode:{ConsoleProcessor::channel,ConsoleProcessor::dry,ConsoleProcessor::bus}) {
         set("mode",static_cast<float>(mode));
@@ -29,7 +30,7 @@ void routing(ConsoleProcessor& processor) {
         if(mode!=ConsoleProcessor::dry) {
             PurestConsole4Engine engine;
             engine.reset(48000);
-            engine.setParameters(mode==ConsoleProcessor::bus?1.f:0.f,.32f,.41f,.85f);
+            engine.setParameters(mode==ConsoleProcessor::bus?.75f:.25f,.32f,.41f,.85f);
             Sample* channels[]{expected.getWritePointer(0),expected.getWritePointer(1)};
             if constexpr(std::is_same_v<Sample,float>) engine.processReplacing(channels,channels,size);
             else engine.processDoubleReplacing(channels,channels,size);
@@ -67,6 +68,10 @@ void renderPreview(ConsoleProcessor& processor,juce::AudioProcessorEditor& edito
         parameter->setValueNotifyingHost(parameter->getDefaultValue());
     }
     processor.state.getParameter("fader")->setValueNotifyingHost(.76f);
+    auto* channel=processor.state.getParameter("channelBlend");
+    auto* bus=processor.state.getParameter("busBlend");
+    channel->setValueNotifyingHost(channel->convertTo0to1(.24f));
+    bus->setValueNotifyingHost(bus->convertTo0to1(.76f));
     constexpr int blockSize=2048*12;
     processor.prepareToPlay(48000,blockSize);
     juce::AudioBuffer<float> audio(2,blockSize);
@@ -111,6 +116,11 @@ int main(int argc,char** argv) try {
     check(fader && fader->getSliderStyle()==juce::Slider::LinearVertical,"Fader must be vertical");
     fader->setValue(.64,juce::sendNotificationSync);
     check(std::abs(processor.state.getRawParameterValue("fader")->load()-.64f)<1.e-6f,"Fader is not attached to DSP");
+    auto* channelBlend=dynamic_cast<juce::Slider*>(panel->findChildWithID("channelBlend"));
+    auto* busBlend=dynamic_cast<juce::Slider*>(panel->findChildWithID("busBlend"));
+    check(channelBlend && busBlend && channelBlend->getMinimum()==0. && busBlend->getMaximum()==1.
+          && std::abs(channelBlend->getMaximum()-.49)<1.e-6
+          && std::abs(busBlend->getMinimum()-.51)<1.e-6,"Blend control ranges are incorrect");
     const int compact=editor->getHeight();
     for(auto id:{"modeBus","modeDry","modeChannel","modeBus"}) {
         auto* target=button(id);
@@ -120,6 +130,8 @@ int main(int argc,char** argv) try {
         check(target->getToggleState() && spectrum->isVisible()==bus && meter->isVisible()==bus,
               "Mode controls or Bus monitor visibility are wrong");
         check((editor->getHeight()>compact)==bus && left->isVisible() && right->isVisible(),"Analog meters or sizing changed");
+        check(channelBlend->isEnabled()==(juce::String(id)=="modeChannel") && busBlend->isEnabled()==bus,
+              "Only the selected mode may enable its blend control");
         const int contentBottom=bus?meter->getBottom():right->getBottom();
         check(fader->getX()>right->getRight() && fader->getY()<right->getY()
               && fader->getBottom()>contentBottom,"Fader does not span the meter area");
@@ -137,6 +149,17 @@ int main(int argc,char** argv) try {
     restored.setStateInformation(bytes.getData(),static_cast<int>(bytes.getSize()));
     check(restored.getMode()==ConsoleProcessor::bus && restored.uiSize.load()==1
           && std::abs(restored.state.getRawParameterValue("fader")->load()-.85f)<1.e-6f,"Project state was not preserved");
+    check(std::abs(restored.state.getRawParameterValue("channelBlend")->load()-.25f)<1.e-6f
+          && std::abs(restored.state.getRawParameterValue("busBlend")->load()-.75f)<1.e-6f,
+          "Project lost the independent blend settings");
+    auto xml=juce::AudioProcessor::getXmlFromBinary(bytes.getData(),static_cast<int>(bytes.getSize()));
+    auto legacy=juce::ValueTree::fromXml(*xml);
+    for(const auto* id:{"channelBlend","busBlend"})
+        legacy.removeChild(legacy.getChildWithProperty("id",id),nullptr);
+    juce::AudioProcessor::copyXmlToBinary(*legacy.createXml(),bytes);
+    restored.setStateInformation(bytes.getData(),static_cast<int>(bytes.getSize()));
+    check(restored.getMode()==ConsoleProcessor::bus && restored.state.getRawParameterValue("channelBlend")->load()==0.f
+          && restored.state.getRawParameterValue("busBlend")->load()==1.f,"Older projects must restore the original endpoints");
     if(argc==3) {
         sizes->setSelectedId(2,juce::sendNotificationSync);
         renderPreview(processor,*editor,argv[1]);

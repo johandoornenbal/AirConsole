@@ -5,6 +5,8 @@ ConsoleProcessor::ConsoleProcessor()
                                       .withOutput("Output",juce::AudioChannelSet::stereo(),true)),
       state(*this,nullptr,"AirConsole",layout()) {
     mode=state.getRawParameterValue("mode");
+    channelBlend=state.getRawParameterValue("channelBlend");
+    busBlend=state.getRawParameterValue("busBlend");
     smooth=state.getRawParameterValue("smooth");
     pan=state.getRawParameterValue("pan");
     fader=state.getRawParameterValue("fader");
@@ -17,6 +19,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout ConsoleProcessor::layout() {
     parameters.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"smooth",1},"Smooth",juce::NormalisableRange<float>{0.f,1.f},.5f));
     parameters.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"pan",1},"Pan",juce::NormalisableRange<float>{0.f,1.f},.5f));
     parameters.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"fader",1},"Fader",juce::NormalisableRange<float>{0.f,1.f},1.f));
+    parameters.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"channelBlend",1},
+        "Channel Blend",juce::NormalisableRange<float>{0.f,.49f,.01f},0.f));
+    parameters.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{"busBlend",1},
+        "Bus Blend",juce::NormalisableRange<float>{.51f,1.f,.01f},1.f));
     return parameters;
 }
 
@@ -46,7 +52,7 @@ void ConsoleProcessor::process(juce::AudioBuffer<Sample>& audio,bool bypassed) {
     const bool render=!bypassed && selected!=dry;
     if(!render && !show) return;
 
-    engine.setParameters(selected==bus?1.f:0.f,smooth->load(),pan->load(),fader->load());
+    engine.setParameters(selected==bus?busBlend->load():channelBlend->load(),smooth->load(),pan->load(),fader->load());
     auto* left=audio.getWritePointer(0);
     auto* right=audio.getWritePointer(1);
     auto processSamples=[&](Sample* l,Sample* r,int count) {
@@ -94,6 +100,15 @@ void ConsoleProcessor::setStateInformation(const void* bytes,int size) {
     if(auto xml=getXmlFromBinary(bytes,size); xml && xml->hasTagName(state.state.getType())) {
         auto saved=juce::ValueTree::fromXml(*xml);
         uiSize=juce::jlimit(1,3,static_cast<int>(saved.getProperty("uiSize",2)));
+        // Earlier sessions always used the two full-strength endpoints.
+        for(const auto* id:{"channelBlend","busBlend"}) {
+            if(saved.getChildWithProperty("id",id).isValid()) continue;
+            const auto* param=state.getParameter(id);
+            juce::ValueTree value("PARAM");
+            value.setProperty("id",id,nullptr);
+            value.setProperty("value",param->convertFrom0to1(param->getDefaultValue()),nullptr);
+            saved.addChild(value,-1,nullptr);
+        }
         state.replaceState(saved);
     }
 }
