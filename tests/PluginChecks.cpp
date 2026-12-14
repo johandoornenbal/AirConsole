@@ -66,6 +66,7 @@ void renderPreview(ConsoleProcessor& processor,juce::AudioProcessorEditor& edito
         auto* parameter=processor.state.getParameter(id);
         parameter->setValueNotifyingHost(parameter->getDefaultValue());
     }
+    processor.state.getParameter("fader")->setValueNotifyingHost(.76f);
     constexpr int blockSize=2048*12;
     processor.prepareToPlay(48000,blockSize);
     juce::AudioBuffer<float> audio(2,blockSize);
@@ -106,6 +107,10 @@ int main(int argc,char** argv) try {
     auto* left=panel->findChildWithID("outputL");
     auto* right=panel->findChildWithID("outputR");
     check(spectrum && meter && left && right,"Editor monitors missing");
+    auto* fader=dynamic_cast<juce::Slider*>(panel->findChildWithID("fader"));
+    check(fader && fader->getSliderStyle()==juce::Slider::LinearVertical,"Fader must be vertical");
+    fader->setValue(.64,juce::sendNotificationSync);
+    check(std::abs(processor.state.getRawParameterValue("fader")->load()-.64f)<1.e-6f,"Fader is not attached to DSP");
     const int compact=editor->getHeight();
     for(auto id:{"modeBus","modeDry","modeChannel","modeBus"}) {
         auto* target=button(id);
@@ -115,7 +120,10 @@ int main(int argc,char** argv) try {
         check(target->getToggleState() && spectrum->isVisible()==bus && meter->isVisible()==bus,
               "Mode controls or Bus monitor visibility are wrong");
         check((editor->getHeight()>compact)==bus && left->isVisible() && right->isVisible(),"Analog meters or sizing changed");
-        check(panel->findChildWithID("fader")->isEnabled()==(juce::String(id)!="modeDry"),"Fader should be disabled only in No processing");
+        const int contentBottom=bus?meter->getBottom():right->getBottom();
+        check(fader->getX()>right->getRight() && fader->getY()<right->getY()
+              && fader->getBottom()>contentBottom,"Fader does not span the meter area");
+        check(fader->isEnabled()==(juce::String(id)!="modeDry"),"Fader should be disabled only in No processing");
     }
 
     routing<float>(processor);
@@ -129,9 +137,11 @@ int main(int argc,char** argv) try {
     restored.setStateInformation(bytes.getData(),static_cast<int>(bytes.getSize()));
     check(restored.getMode()==ConsoleProcessor::bus && restored.uiSize.load()==1
           && std::abs(restored.state.getRawParameterValue("fader")->load()-.85f)<1.e-6f,"Project state was not preserved");
-    if(argc==2) {
+    if(argc==3) {
         sizes->setSelectedId(2,juce::sendNotificationSync);
         renderPreview(processor,*editor,argv[1]);
+        button("modeChannel")->onClick();
+        renderPreview(processor,*editor,argv[2]);
     }
     std::cout<<"Float/double routing, exact dry, monitor taps, mode controls, and project restore passed\n";
 } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }

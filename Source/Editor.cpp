@@ -30,11 +30,47 @@ public:
         g.drawLine(cx+std::sin(angle)*radius*.48f,cy-std::cos(angle)*radius*.48f,
                    cx+std::sin(angle)*radius*.68f,cy-std::cos(angle)*radius*.68f,3);
     }
+    void drawLinearSlider(juce::Graphics& g,int x,int y,int w,int h,float sliderPos,float minimum,float maximum,
+                          juce::Slider::SliderStyle style,juce::Slider& slider) override {
+        if(style!=juce::Slider::LinearVertical) {
+            LookAndFeel_V4::drawLinearSlider(g,x,y,w,h,sliderPos,minimum,maximum,style,slider);
+            return;
+        }
+
+        const float railX=static_cast<float>(x)+static_cast<float>(w)*.63f;
+        const float top=static_cast<float>(y),bottom=static_cast<float>(y+h);
+        const float opacity=slider.isEnabled()?1.f:.38f;
+        g.setColour(juce::Colours::black.withAlpha(.65f));
+        g.fillRoundedRectangle(railX-3,top,6,bottom-top,3);
+        g.setColour(gold.withAlpha(.55f*opacity));
+        g.fillRoundedRectangle(railX-1,sliderPos,2,bottom-sliderPos,1);
+        g.setFont(juce::FontOptions(10.f));
+        for(int tick=0;tick<=20;++tick) {
+            const float lineY=top+(bottom-top)*static_cast<float>(tick)/20.f;
+            const bool labelled=tick%5==0;
+            g.setColour(cream.withAlpha((labelled?.55f:.22f)*opacity));
+            g.drawLine(railX-15,lineY,railX-(labelled?7.f:11.f),lineY,1);
+            if(labelled)
+                g.drawText(juce::String(100-tick*5),juce::roundToInt(railX)-46,juce::roundToInt(lineY)-7,
+                           26,14,juce::Justification::centredRight);
+        }
+
+        const juce::Rectangle<float> cap{railX-18,sliderPos-11,36,22};
+        g.setColour(juce::Colours::black.withAlpha(.42f));
+        g.fillRoundedRectangle(cap.translated(0,2),4);
+        g.setGradientFill(juce::ColourGradient(cream.withAlpha(opacity),0,cap.getY(),
+                                              gold.withAlpha(opacity),0,cap.getBottom(),false));
+        g.fillRoundedRectangle(cap,4);
+        g.setColour(ink.withAlpha(.66f*opacity));
+        g.drawHorizontalLine(juce::roundToInt(sliderPos),cap.getX()+5,cap.getRight()-5);
+    }
+
 };
 
 class ConsolePanel final : public juce::Component, private juce::Timer {
 public:
-    static constexpr int width=800, compactHeight=430, busHeight=924;
+    static constexpr int mainWidth=800, faderWidth=112, width=mainWidth+faderWidth;
+    static constexpr int compactHeight=430, busHeight=924;
 
     explicit ConsolePanel(ConsoleProcessor& p)
         : processor(p), spectrum(p.spectrum), meter(p.busMeter) {
@@ -54,18 +90,14 @@ public:
             [this](float value) { refreshMode(static_cast<int>(value)); });
         for(size_t i=0;i<knobs.size();++i) {
             auto& knob=knobs[i];
-            knob.setName(knobNames[i]);
-            knob.setComponentID(knobIds[i]);
             knob.setSliderStyle(juce::Slider::RotaryHorizontalVerticalDrag);
             knob.setRotaryParameters(juce::MathConstants<float>::pi*1.25f,juce::MathConstants<float>::pi*2.75f,true);
             knob.setTextBoxStyle(juce::Slider::TextBoxBelow,false,90,22);
-            addAndMakeVisible(knob);
-            attachments[i]=std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.state,knobIds[i],knob);
-            knob.textFromValueFunction=[](double value) { return juce::String(value*100.,1)+" %"; };
-            knob.valueFromTextFunction=[](const juce::String& text) { return text.getDoubleValue()/100.; };
-            knob.setDoubleClickReturnValue(true,i==2?1.:.5);
-            knob.updateText();
+            bindSlider(knob,knobNames[i],knobIds[i],.5,attachments[i]);
         }
+        fader.setSliderStyle(juce::Slider::LinearVertical);
+        fader.setTextBoxStyle(juce::Slider::TextBoxBelow,false,72,24);
+        bindSlider(fader,"Fader","fader",1.,faderAttachment);
 
         sizes.setComponentID("uiSize");
         sizes.addItemList({"Small (75%)","Medium (100%)","Large (125%)"},1);
@@ -99,11 +131,11 @@ public:
         sizes.setBounds(596,21,172,26);
         left.setBounds(32,94,360,127);
         right.setBounds(408,94,360,127);
-        for(int i=0;i<3;++i) {
-            const auto index=static_cast<size_t>(i);
-            modeButtons[index].setBounds(152+i*170,242,164,34);
-            knobs[index].setBounds(181+i*170,301,106,105);
-        }
+        for(size_t i=0;i<modeButtons.size();++i)
+            modeButtons[i].setBounds(152+static_cast<int>(i)*170,242,164,34);
+        for(size_t i=0;i<knobs.size();++i)
+            knobs[i].setBounds(262+static_cast<int>(i)*170,301,106,105);
+        fader.setBounds(mainWidth+8,55,faderWidth-16,getHeight()-71);
         spectrum.setBounds(32,428,736,236);
         meter.setBounds(32,680,736,216);
     }
@@ -114,7 +146,14 @@ public:
         g.setColour(ink);
         g.fillRect(0,83,getWidth(),getHeight()-83);
         g.setColour(gold);
-        g.fillRect(0,81,getWidth(),2);
+        g.fillRect(0,81,mainWidth,2);
+        g.setColour(ink.darker(.25f));
+        g.fillRect(mainWidth,0,faderWidth,getHeight());
+        g.setColour(gold.withAlpha(.5f));
+        g.drawVerticalLine(mainWidth,0.f,static_cast<float>(getHeight()));
+        g.setColour(cream);
+        g.setFont(juce::FontOptions(13.f).withStyle("Bold"));
+        g.drawText("FADER",mainWidth,21,faderWidth,26,juce::Justification::centred);
         g.setColour(ink);
         g.setFont(juce::FontOptions(32.f).withStyle("Bold"));
         g.drawText("AirConsole",32,14,300,42,juce::Justification::centredLeft);
@@ -123,19 +162,33 @@ public:
         g.setColour(cream.withAlpha(.75f));
         g.setFont(juce::FontOptions(13.f));
         g.drawText("CHA / BUS",32,242,100,34,juce::Justification::centredLeft);
-        for(int i=0;i<3;++i)
-            g.drawText(knobNames[static_cast<size_t>(i)],181+i*170,287,106,22,juce::Justification::centred);
+        for(size_t i=0;i<knobNames.size();++i)
+            g.drawText(knobNames[i],262+static_cast<int>(i)*170,287,106,22,juce::Justification::centred);
         if(selected==ConsoleProcessor::bus) {
             g.setColour(gold.withAlpha(.42f));
             g.drawHorizontalLine(416,32.f,768.f);
         }
     }
 private:
+    using SliderAttachment=juce::AudioProcessorValueTreeState::SliderAttachment;
+    void bindSlider(juce::Slider& slider,const char* name,const char* id,double reset,
+                    std::unique_ptr<SliderAttachment>& attachment) {
+        slider.setName(name);
+        slider.setComponentID(id);
+        addAndMakeVisible(slider);
+        attachment=std::make_unique<SliderAttachment>(processor.state,id,slider);
+        slider.textFromValueFunction=[](double value) { return juce::String(value*100.,1)+" %"; };
+        slider.valueFromTextFunction=[](const juce::String& text) { return text.getDoubleValue()/100.; };
+        slider.setDoubleClickReturnValue(true,reset);
+        slider.updateText();
+    }
+
     void refreshMode(int next) {
         selected=next;
         for(int i=0;i<3;++i)
             modeButtons[static_cast<size_t>(i)].setToggleState(i==selected,juce::dontSendNotification);
         for(auto& knob:knobs) knob.setEnabled(selected!=ConsoleProcessor::dry);
+        fader.setEnabled(selected!=ConsoleProcessor::dry);
         const bool showingBus=selected==ConsoleProcessor::bus;
         if(showingBus!=spectrum.isVisible()) {
             spectrum.clear();
@@ -164,11 +217,13 @@ private:
     Look look;
     static constexpr std::array modeNames{"Channel","No processing","Bus"};
     static constexpr std::array modeIds{"modeChannel","modeDry","modeBus"};
-    static constexpr std::array knobNames{"Smooth","Pan","Fader"};
-    static constexpr std::array knobIds{"smooth","pan","fader"};
+    static constexpr std::array knobNames{"Smooth","Pan"};
+    static constexpr std::array knobIds{"smooth","pan"};
     std::array<juce::TextButton,3> modeButtons;
-    std::array<juce::Slider,3> knobs;
-    std::array<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>,3> attachments;
+    std::array<juce::Slider,2> knobs;
+    juce::Slider fader;
+    std::array<std::unique_ptr<SliderAttachment>,2> attachments;
+    std::unique_ptr<SliderAttachment> faderAttachment;
     std::unique_ptr<juce::ParameterAttachment> modeAttachment;
     juce::ComboBox sizes;
     OutputMeter left{"L"},right{"R"};

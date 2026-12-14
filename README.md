@@ -12,7 +12,7 @@ Airwindows PurestConsole4 in a cream, charcoal and brass studio interface for RE
 | **No processing** | 0.5 | Exact stereo passthrough. Smooth, Pan and Fader are inactive in this position. |
 | **Bus** | 1 | PurestConsole4 bus decoding. Put an instance on the receiving bus. |
 
-**Smooth**, **Pan** and **Fader** use the original PurestConsole4 controls and defaults. Double-click a knob to reset it, or type a value in its field. Mode, knob settings and editor size are saved with the project.
+**Smooth**, **Pan** and **Fader** use the original PurestConsole4 controls and defaults. Fader spans the right edge in every mode. Double-click a control to reset it, or type a value in its field. The project saves the mode, control values and editor size.
 
 The left and right **analog-style output meters** show sample peaks in dBFS, with damped needles, in all three modes. **Bus** also opens a stereo power spectrum with gold input and teal output traces and the **Airwindows Meter** on the bus output. Click the Airwindows Meter to pause or resume its history, or double-click to clear it.
 
