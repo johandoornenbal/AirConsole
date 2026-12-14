@@ -18,6 +18,14 @@ The **Blend** controls under Channel and Bus send the original continuous CHA / 
 
 The left and right **analog-style output meters** show sample peaks in dBFS, with damped needles, in all three modes. **Bus** also opens a stereo power spectrum with gold input and teal output traces and the **Airwindows Meter** on the bus output. Click the Airwindows Meter to pause or resume its history, or double-click to clear it.
 
+### Chris Johnson on Blend
+
+> To pull back the level, you can turn the fader down, and that’s normal. Or, if you sneakily lower the Channel control to be closer to 0.5, what you’re doing is a subtle dry/wet between what Channel is supposed to do, and bypassing it. And when Channel is distorting… you’re manipulating Console itself to have a subtly different transfer function that leans in the direction of the buss processing, meaning it’s anti-distorting… and that drops things back in the stereo picture. So you have the fader option for make thing quieter… and the extra option of quieter and a bit farther back in the image.
+>
+> The same works on the buss, but it reduces the amount of glue and Console effect when you use that to bring stuff forward. But for a very subtle effect on the whole texture of the track? It’s there for you if that’s what works in your situation.
+
+— Chris Johnson, Airwindows
+
 ## Install on a Mac
 
 Close your DAW. Install the Xcode Command Line Tools with `xcode-select --install` and install CMake 3.22 or later, for example with `brew install cmake`. From a native Apple Silicon terminal:
